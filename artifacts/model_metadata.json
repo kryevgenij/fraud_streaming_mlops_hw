@@ -1,0 +1,70 @@
+{
+  "model_type": "sklearn.SGDClassifier_logistic_regression",
+  "validation_roc_auc": 0.9503191453940066,
+  "validation_average_precision": 0.6132196483236416,
+  "validation_best_f1": 0.6760895170789164,
+  "threshold": 0.9750000000000001,
+  "train_subset_rows": 104504,
+  "positive_rows": 4504,
+  "negative_rows": 100000,
+  "feature_columns": [
+    "merch",
+    "cat_id",
+    "amount",
+    "gender",
+    "one_city",
+    "us_state",
+    "population_city",
+    "jobs",
+    "hour",
+    "day_of_week",
+    "day_of_month",
+    "month",
+    "is_weekend",
+    "distance_km",
+    "amount_log1p",
+    "population_city_log1p"
+  ],
+  "categorical_features": [
+    "merch",
+    "cat_id",
+    "gender",
+    "one_city",
+    "us_state",
+    "jobs"
+  ],
+  "numeric_features": [
+    "amount",
+    "population_city",
+    "hour",
+    "day_of_week",
+    "day_of_month",
+    "month",
+    "is_weekend",
+    "distance_km",
+    "amount_log1p",
+    "population_city_log1p"
+  ],
+  "feature_importances_top5": [
+    {
+      "key": "one_city",
+      "value": 1460.0341440989491
+    },
+    {
+      "key": "merch",
+      "value": 813.9277741576142
+    },
+    {
+      "key": "jobs",
+      "value": 678.5254453638619
+    },
+    {
+      "key": "us_state",
+      "value": 42.194721007712815
+    },
+    {
+      "key": "cat_id",
+      "value": 38.730859592655996
+    }
+  ]
+}

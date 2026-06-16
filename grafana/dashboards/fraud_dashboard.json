@@ -1,0 +1,125 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {"type": "grafana", "uid": "-- Grafana --"},
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": null,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "datasource": {"type": "postgres", "uid": "fraud_postgres"},
+      "fieldConfig": {"defaults": {}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+      "id": 1,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "single", "sort": "none"}},
+      "targets": [
+        {
+          "datasource": {"type": "postgres", "uid": "fraud_postgres"},
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT date_trunc('second', scored_at) AS time, COUNT(*)::float AS tps\nFROM scored_transactions\nWHERE $__timeFilter(scored_at)\n  AND us_state LIKE '${us_state}'\n  AND merch LIKE '${merch}'\nGROUP BY 1\nORDER BY 1;",
+          "refId": "A"
+        }
+      ],
+      "title": "TPS обработки транзакций",
+      "type": "timeseries"
+    },
+    {
+      "datasource": {"type": "postgres", "uid": "fraud_postgres"},
+      "fieldConfig": {"defaults": {}, "overrides": []},
+      "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+      "id": 2,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": true}, "tooltip": {"mode": "single", "sort": "none"}},
+      "targets": [
+        {
+          "datasource": {"type": "postgres", "uid": "fraud_postgres"},
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT (floor(score * 20) / 20.0)::text AS score_bucket, COUNT(*) AS count\nFROM scored_transactions\nWHERE $__timeFilter(scored_at)\n  AND us_state LIKE '${us_state}'\n  AND merch LIKE '${merch}'\nGROUP BY 1\nORDER BY 1;",
+          "refId": "A"
+        }
+      ],
+      "title": "Плотность распределения scores",
+      "type": "barchart"
+    },
+    {
+      "datasource": {"type": "postgres", "uid": "fraud_postgres"},
+      "fieldConfig": {"defaults": {}, "overrides": []},
+      "gridPos": {"h": 8, "w": 24, "x": 0, "y": 8},
+      "id": 3,
+      "options": {"legend": {"displayMode": "list", "placement": "bottom", "showLegend": false}, "tooltip": {"mode": "single", "sort": "none"}},
+      "targets": [
+        {
+          "datasource": {"type": "postgres", "uid": "fraud_postgres"},
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH last_tx AS (\n    SELECT *\n    FROM scored_transactions\n    WHERE us_state LIKE '${us_state}'\n      AND merch LIKE '${merch}'\n    ORDER BY scored_at DESC\n    LIMIT 1000\n)\nSELECT cat_id::text AS cat_id, AVG(fraud_flag::numeric) AS avg_fraud_share\nFROM last_tx\nGROUP BY cat_id\nORDER BY avg_fraud_share DESC\nLIMIT 20;",
+          "refId": "A"
+        }
+      ],
+      "title": "Средняя доля фрода по cat_id в последних 1000 транзакциях",
+      "type": "barchart"
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "tags": ["fraud", "kafka", "mlops"],
+  "templating": {
+    "list": [
+      {
+        "current": {"selected": true, "text": "All", "value": "%"},
+        "datasource": {"type": "postgres", "uid": "fraud_postgres"},
+        "definition": "SELECT DISTINCT us_state FROM scored_transactions WHERE us_state IS NOT NULL ORDER BY us_state;",
+        "hide": 0,
+        "includeAll": true,
+        "multi": false,
+        "name": "us_state",
+        "options": [],
+        "query": "SELECT DISTINCT us_state FROM scored_transactions WHERE us_state IS NOT NULL ORDER BY us_state;",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query",
+        "allValue": "%"
+      },
+      {
+        "current": {"selected": true, "text": "All", "value": "%"},
+        "datasource": {"type": "postgres", "uid": "fraud_postgres"},
+        "definition": "SELECT DISTINCT merch FROM scored_transactions WHERE merch IS NOT NULL ORDER BY merch;",
+        "hide": 0,
+        "includeAll": true,
+        "multi": false,
+        "name": "merch",
+        "options": [],
+        "query": "SELECT DISTINCT merch FROM scored_transactions WHERE merch IS NOT NULL ORDER BY merch;",
+        "refresh": 2,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query",
+        "allValue": "%"
+      }
+    ]
+  },
+  "time": {"from": "now-30m", "to": "now"},
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Fraud scoring monitoring",
+  "uid": "fraud-streaming-monitoring",
+  "version": 1,
+  "weekStart": ""
+}

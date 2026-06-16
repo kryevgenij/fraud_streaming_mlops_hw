@@ -1,0 +1,118 @@
+services:
+  kafka:
+    image: bitnamilegacy/kafka:3.7
+    container_name: fraud-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      - KAFKA_ENABLE_KRAFT=yes
+      - KAFKA_CFG_NODE_ID=1
+      - KAFKA_CFG_PROCESS_ROLES=broker,controller
+      - KAFKA_CFG_CONTROLLER_QUORUM_VOTERS=1@kafka:9093
+      - KAFKA_CFG_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093
+      - KAFKA_CFG_ADVERTISED_LISTENERS=PLAINTEXT://kafka:9092
+      - KAFKA_CFG_CONTROLLER_LISTENER_NAMES=CONTROLLER
+      - KAFKA_CFG_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      - KAFKA_CFG_INTER_BROKER_LISTENER_NAME=PLAINTEXT
+      - KAFKA_CFG_AUTO_CREATE_TOPICS_ENABLE=true
+      - ALLOW_PLAINTEXT_LISTENER=yes
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  postgres:
+    image: postgres:16
+    container_name: fraud-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_DB=fraud
+      - POSTGRES_USER=fraud
+      - POSTGRES_PASSWORD=fraud
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fraud -d fraud"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  scoring-service:
+    build: .
+    container_name: fraud-scoring-service
+    command: python -m app.scoring_service
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - INPUT_TOPIC=transactions_raw
+      - OUTPUT_TOPIC=transactions_scored
+      - MODEL_PATH=/app/artifacts/fraud_sklearn_pipeline.joblib
+      - METADATA_PATH=/app/artifacts/model_metadata.json
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  postgres-sink:
+    build: .
+    container_name: fraud-postgres-sink
+    command: python -m app.postgres_sink
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - OUTPUT_TOPIC=transactions_scored
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=fraud
+      - POSTGRES_USER=fraud
+      - POSTGRES_PASSWORD=fraud
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  streamlit-ui:
+    build: .
+    container_name: fraud-streamlit-ui
+    command: streamlit run app/producer_ui.py --server.port=8501 --server.address=0.0.0.0
+    ports:
+      - "8501:8501"
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=kafka:9092
+      - INPUT_TOPIC=transactions_raw
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_DB=fraud
+      - POSTGRES_USER=fraud
+      - POSTGRES_PASSWORD=fraud
+      - DEFAULT_INPUT_CSV=/app/input/test.csv
+    volumes:
+      - ./input:/app/input
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      scoring-service:
+        condition: service_started
+      postgres-sink:
+        condition: service_started
+
+  grafana:
+    image: grafana/grafana:10.4.2
+    container_name: fraud-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_DEFAULT_THEME=light
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning
+      - ./grafana/dashboards:/var/lib/grafana/dashboards
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
